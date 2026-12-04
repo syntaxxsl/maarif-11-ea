@@ -1,53 +1,69 @@
-const STORAGE_KEY = 'maarif11ea_v1';
+const STORAGE_KEY = 'maarif11ea_v2';
 
 const defaultState = () => ({
-  version: 1,
+  version: 2,
   today: {
     paraCount: 0, paraTarget: 20, paraTime: 0,
     probCount: 0, probTarget: 20, probTime: 0,
     routineDone: false,
     campTaskDone: false,
-    readingPage: 0, readingBook: 'Mai ve Siyah'
+    readingPage: 0, readingBook: 'Mai ve Siyah',
+    paraRecords: [],
+    probRecords: []
   },
   camp: {
-    // subjectId -> { moduleId -> { status: 'locked'|'available'|'done'|'retry', score: number } }
     progress: {},
-    // module attempts
-    attempts: {}
+    attempts: {},
+    notes: {}
   },
   english: {
-    words: [], // {id, word, meaning, synonym, example, category, box, nextReview, reviews}
+    words: [],
     quizStats: { correct: 0, wrong: 0 }
   },
   tools: {
-    attendance: 0, // half-days
-    grades: {}, // subject -> {w1,w2,perf}
-    errors: [], // {id, subject, note, date}
-    openEnded: {} // questionId -> answer
+    attendance: 0,
+    grades: {},
+    errors: [],
+    openEnded: {},
+    trials: []
   },
+  activities: [],
   settings: { sound: false, bookIndex: 0 }
 });
 
 let state = null;
 
+function migrate(old) {
+  const d = defaultState();
+  if (!old) return d;
+  const s = { ...d, ...old };
+  s.today = { ...d.today, ...(old.today||{}) };
+  s.today.paraRecords = old.today?.paraRecords || [];
+  s.today.probRecords = old.today?.probRecords || [];
+  s.camp = { ...d.camp, ...(old.camp||{}) };
+  s.camp.progress = old.camp?.progress || {};
+  s.camp.attempts = old.camp?.attempts || {};
+  s.camp.notes = old.camp?.notes || {};
+  s.english = { ...d.english, ...(old.english||{}) };
+  s.english.words = old.english?.words || [];
+  s.tools = { ...d.tools, ...(old.tools||{}) };
+  s.tools.grades = old.tools?.grades || {};
+  s.tools.errors = old.tools?.errors || [];
+  s.tools.openEnded = old.tools?.openEnded || {};
+  s.tools.trials = old.tools?.trials || [];
+  s.activities = old.activities || [];
+  s.settings = { ...d.settings, ...(old.settings||{}) };
+  s.version = 2;
+  return s;
+}
+
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    let raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) raw = localStorage.getItem('maarif11ea_v1');
     if (raw) {
       const parsed = JSON.parse(raw);
-      state = { ...defaultState(), ...parsed };
-      // ensure nested
-      state.today = { ...defaultState().today, ...(parsed.today||{}) };
-      state.camp = { ...defaultState().camp, ...(parsed.camp||{}) };
-      state.camp.progress = parsed.camp?.progress || {};
-      state.camp.attempts = parsed.camp?.attempts || {};
-      state.english = { ...defaultState().english, ...(parsed.english||{}) };
-      state.english.words = parsed.english?.words || [];
-      state.tools = { ...defaultState().tools, ...(parsed.tools||{}) };
-      state.tools.grades = parsed.tools?.grades || {};
-      state.tools.errors = parsed.tools?.errors || [];
-      state.tools.openEnded = parsed.tools?.openEnded || {};
-      state.settings = { ...defaultState().settings, ...(parsed.settings||{}) };
+      state = migrate(parsed);
     } else {
       state = defaultState();
     }
@@ -81,7 +97,7 @@ function importData(file, cb) {
   r.onload = e => {
     try {
       const parsed = JSON.parse(e.target.result);
-      state = { ...defaultState(), ...parsed };
+      state = migrate(parsed);
       saveState();
       cb && cb(true);
     } catch (err) { cb && cb(false, err); }
@@ -89,8 +105,45 @@ function importData(file, cb) {
   r.readAsText(file);
 }
 
-// helpers
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 
-window.Storage = { loadState, saveState, getState, setState, exportData, importData, uid, defaultState };
+function logActivity(entry) {
+  const s = getState();
+  const now = new Date();
+  const rec = {
+    id: uid(),
+    ts: now.toISOString(),
+    date: now.toISOString().slice(0,10),
+    time: now.toTimeString().slice(0,5),
+    subject: entry.subject || '',
+    type: entry.type || 'Çalışma',
+    duration: entry.duration || 0,
+    questions: entry.questions || 0,
+    correct: entry.correct || 0,
+    wrong: entry.wrong || 0,
+    net: entry.net != null ? entry.net : 0,
+    note: entry.note || ''
+  };
+  s.activities.unshift(rec);
+  if (s.activities.length > 500) s.activities = s.activities.slice(0,500);
+  saveState();
+  return rec;
+}
+
+function activitiesByDate(date) {
+  return getState().activities.filter(a => a.date === date).sort((a,b)=> a.time.localeCompare(b.time));
+}
+
+function lastNDaysActivities(n) {
+  const out = {};
+  const today = new Date();
+  for (let i=0;i<n;i++){
+    const d = new Date(today); d.setDate(d.getDate()-i);
+    const key = d.toISOString().slice(0,10);
+    out[key] = activitiesByDate(key);
+  }
+  return out;
+}
+
+window.Storage = { loadState, saveState, getState, setState, exportData, importData, uid, defaultState, logActivity, activitiesByDate, lastNDaysActivities };
 Storage.loadState();
