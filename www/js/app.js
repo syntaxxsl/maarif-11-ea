@@ -1,38 +1,42 @@
-UI.setupNav();
-
-// Backup button
-$('#backupBtn').onclick = () => {
-  UI.showModal(`
-    <h3 class="card-title mb-3">Yedekle / Geri Yükle</h3>
-    <div class="space-y-2">
-      <button class="btn btn-primary w-full" id="doExport">Dışa Aktar (JSON)</button>
-      <button class="btn btn-ghost w-full" id="doImport">İçe Aktar (JSON)</button>
-      <button class="btn btn-ghost w-full" id="closeModalBtn">Kapat</button>
-    </div>
-  `);
-  $('#doExport').onclick = () => { Storage.exportData(); UI.toast('Yedek indirildi'); };
-  $('#doImport').onclick = () => { $('#importFile').click(); };
-  $('#closeModalBtn').onclick = UI.closeModal;
+const App = {
+  currentTab: 'today',
+  init() {
+    this.bindNav();
+    this.bindBackup();
+    this.render();
+    if (window.lucide) lucide.createIcons();
+  },
+  bindNav() {
+    document.querySelectorAll('[data-tab]').forEach(b => {
+      b.addEventListener('click', () => { this.switchTab(b.dataset.tab); });
+    });
+  },
+  bindBackup() {
+    const btn = document.getElementById('backupBtn');
+    if (btn) btn.addEventListener('click', () => Storage.exportData());
+  },
+  switchTab(tab) {
+    this.currentTab = tab;
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const el = document.getElementById('screen-' + tab);
+    if (el) { el.classList.add('active'); el.classList.remove('hidden'); }
+    document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    const titles = { today:'Bugün', camp:'Maarif Kampı', english:'İngilizce', tools:'Araçlar' };
+    const t = document.getElementById('screenTitle');
+    if (t) t.textContent = titles[tab] || 'Maarif 11 EA';
+    this.render();
+    if (window.lucide) lucide.createIcons();
+  },
+  render() {
+    const tab = this.currentTab;
+    const el = document.getElementById('screen-' + tab);
+    if (!el) return;
+    if (tab === 'today') Today.render(el);
+    else if (tab === 'camp') Camp.render(el);
+    else if (tab === 'english') English.render(el);
+    else if (tab === 'tools') Tools.render(el);
+    if (window.lucide) lucide.createIcons();
+  }
 };
 
-$('#importFile').onchange = e => {
-  const f = e.target.files[0];
-  if (!f) return;
-  Storage.importData(f, (ok) => {
-    if (ok) { UI.toast('Veri yüklendi'); UI.closeModal(); renderCurrent(); }
-    else UI.toast('Hata: geçersiz dosya');
-  });
-  e.target.value = '';
-};
-
-function renderCurrent() {
-  const active = document.querySelector('.nav-btn.active')?.dataset.tab || 'today';
-  const map = { today: window.Screens.today, camp: window.Screens.camp, english: window.Screens.english, tools: window.Screens.tools };
-  map[active]?.render();
-}
-
-// initial render
-renderCurrent();
-
-// re-render on screen change (handled by screenchange listeners too)
-window.addEventListener('screenchange', () => setTimeout(renderCurrent, 0));
+document.addEventListener('DOMContentLoaded', () => App.init());

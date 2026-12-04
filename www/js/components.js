@@ -1,63 +1,44 @@
-function $(sel, root=document){ return root.querySelector(sel); }
-function $$(sel, root=document){ return Array.from(root.querySelectorAll(sel)); }
-
-function el(tag, cls='', html='') {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (html) e.innerHTML = html;
-  return e;
-}
-
-function showModal(html) {
-  $('#modalContent').innerHTML = html;
-  $('#modal').classList.remove('hidden');
-}
-function closeModal() {
-  $('#modal').classList.add('hidden');
-  $('#modalContent').innerHTML = '';
-}
-document.addEventListener('click', e => {
-  if (e.target.id === 'modal') closeModal();
-});
-
-function toast(msg) {
-  const t = document.createElement('div');
-  t.className = 'fixed bottom-24 left-1/2 -translate-x-1/2 bg-card border border-white/10 text-text px-4 py-2 rounded-xl text-sm z-40 shadow-lg';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(()=>{ t.style.opacity='0'; setTimeout(()=>t.remove(),300); }, 1800);
-}
-
-function progressHtml(pct) {
-  return `<div class="progress"><span style="width:${Math.min(100,pct)}%"></span></div>`;
-}
-
-function speak(text) {
-  try {
-    if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US';
-    u.rate = 0.9;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
-  } catch(e){}
-}
-
-// bottom nav wiring
-function setupNav() {
-  $$('.nav-btn').forEach(b => {
-    b.addEventListener('click', () => {
-      const tab = b.dataset.tab;
-      $$('.nav-btn').forEach(x=>x.classList.remove('active'));
-      b.classList.add('active');
-      $$('.screen').forEach(s=>s.classList.add('hidden'));
-      $(`#screen-${tab}`).classList.remove('hidden');
-      $(`#screen-${tab}`).classList.add('active');
-      const titles = { today:'Bugün', camp:'Maarif Kampı', english:'İngilizce', tools:'Araçlar' };
-      $('#screenTitle').textContent = titles[tab];
-      window.dispatchEvent(new CustomEvent('screenchange', { detail: tab }));
-    });
-  });
-}
-
-window.UI = { $, $$, el, showModal, closeModal, toast, progressHtml, speak, setupNav };
+const Components = {
+  card(title, body, opts={}) {
+    const div = document.createElement('div');
+    div.className = 'card' + (opts.className ? ' ' + opts.className : '');
+    if (title) {
+      const h = document.createElement('div');
+      h.className = 'card-title mb-2 flex items-center gap-2';
+      h.innerHTML = title;
+      div.appendChild(h);
+    }
+    const b = document.createElement('div');
+    b.innerHTML = body;
+    div.appendChild(b);
+    return div;
+  },
+  empty(text) {
+    const d = document.createElement('div');
+    d.className = 'empty';
+    d.textContent = text;
+    return d;
+  },
+  btn(label, cls='btn-ghost', onClick) {
+    const b = document.createElement('button');
+    b.className = 'btn ' + cls;
+    b.innerHTML = label;
+    if (onClick) b.addEventListener('click', onClick);
+    return b;
+  },
+  input(placeholder, type='text', value='') {
+    const i = document.createElement('input');
+    i.className = 'input';
+    i.placeholder = placeholder;
+    i.type = type;
+    i.value = value;
+    return i;
+  },
+  chip(label, active=false) {
+    const c = document.createElement('span');
+    c.className = 'chip' + (active ? ' active' : '');
+    c.textContent = label;
+    return c;
+  }
+};
+window.Components = Components;
