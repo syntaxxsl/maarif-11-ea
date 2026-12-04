@@ -1,0 +1,12 @@
+{
+  "appId": "com.maarif11ea.app",
+  "appName": "Maarif 11 EA",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#121212"
+  }
+}
